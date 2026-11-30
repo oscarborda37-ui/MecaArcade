@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TECLADO ARCADE — Mecanografía Interactiva</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP NAVIGATION / HUD BAR -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">⌨</div>
+        <div class="brand-text">
+          <h1>TECLADO ARCADE</h1>
+          <span class="brand-sub">Defensa Orbital &amp; Duelo RPG</span>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="Modos de juego">
+        <button class="mode-tab active" data-mode="arcade" role="tab" aria-selected="true">
+          <span class="tab-icon">🚀</span> Invasión Orbital
+        </button>
+        <button class="mode-tab" data-mode="rpg" role="tab" aria-selected="false">
+          <span class="tab-icon">⚔️</span> Duelo RPG
+        </button>
+        <button class="mode-tab" data-mode="practice" role="tab" aria-selected="false">
+          <span class="tab-icon">🎯</span> Entrenamiento
+        </button>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="rank-pill" id="player-rank-pill" title="Tu rango acumulado">
+          <span class="rank-badge" id="player-rank-badge">CADETE</span>
+          <span class="rank-best">Récord: <strong id="header-best-score">0</strong></span>
+        </div>
+
+        <button class="icon-btn" id="btn-toggle-keyboard" title="Mostrar u ocultar teclado guía (F2)" aria-pressed="true">
+          <span>⌨️</span>
+          <span class="btn-label">Teclado</span>
+        </button>
+
+        <button class="icon-btn" id="btn-toggle-sound" title="Activar o silenciar audio" aria-pressed="true">
+          <span id="sound-icon">🔊</span>
+        </button>
+
+        <button class="icon-btn" id="btn-open-settings" title="Configuración de idioma y dificultad">
+          <span>⚙️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- LIVE TELEMETRY STRIP -->
+    <section class="telemetry-strip" aria-label="Estadísticas en tiempo real">
+      <div class="stat-chip">
+        <span class="stat-label">PUNTOS</span>
+        <span class="stat-value accent-cyan" id="hud-score">0</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">PPM (WPM)</span>
+        <span class="stat-value accent-emerald" id="hud-wpm">0</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">PRECISIÓN</span>
+        <span class="stat-value accent-amber" id="hud-accuracy">100%</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">COMBO</span>
+        <span class="stat-value accent-magenta" id="hud-combo">x1 <small>(0)</small></span>
+      </div>
+      <div class="stat-chip wide-chip">
+        <div class="bar-header">
+          <span class="stat-label" id="hud-energy-label">ONDA NOVA</span>
+          <span class="bar-hint" id="hud-energy-hint">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill energy-fill" id="hud-energy-bar" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="stat-chip wide-chip">
+        <div class="bar-header">
+          <span class="stat-label" id="hud-health-label">ESCUDO</span>
+          <span class="bar-hint" id="hud-health-text">100%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill health-fill" id="hud-health-bar" style="width: 100%"></div>
+        </div>
+      </div>
+      <div class="stat-chip action-chip">
+        <button class="btn-small" id="btn-pause-resume" disabled>⏸ Pausa</button>
+      </div>
+    </section>
+
+    <!-- MAIN INTERACTIVE STAGE -->
+    <main class="stage-container">
+      <!-- Hidden input capturing real keystrokes & Spanish dead keys -->
+      <input
+        type="text"
+        id="typing-input"
+        class="sr-typing-input"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="Campo de escritura para el juego"
+      />
+
+      <!-- MODE 1: INVASIÓN ORBITAL (ARCADE CANVAS) -->
+      <section class="game-view active" id="view-arcade" aria-label="Arena de Invasión Orbital">
+        <canvas id="arcade-canvas"></canvas>
+        <div class="canvas-hud-overlay">
+          <div class="wave-badge" id="arcade-wave-badge">OLEADA 1</div>
+          <div class="lock-indicator" id="arcade-lock-indicator">
+            <span class="lock-dot"></span>
+            <span id="arcade-lock-text">Escribe para fijar objetivo (ESC suelta blanco)</span>
+          </div>
+          <div class="nova-ready-banner hidden" id="arcade-nova-banner">
+            ⚡ ¡ONDA NOVA LISTA! Pulsa <strong>ENTER</strong> para detonar
+          </div>
+        </div>
+      </section>
+
+      <!-- MODE 2: DUELO RPG (CYBER BOSS BATTLE) -->
+      <section class="game-view" id="view-rpg" aria-label="Arena de Duelo RPG">
+        <div class="rpg-arena">
+          <div class="rpg-combatants">
+            <!-- Player Card -->
+            <div class="combatant-card player-card">
+              <div class="combatant-header">
+                <span class="combatant-tag">PILOTO CYBER</span>
+                <span class="combatant-lvl" id="rpg-player-lvl">NVL 1</span>
+              </div>
+              <div class="combatant-avatar player-avatar" id="rpg-player-sprite">
+                <div class="avatar-core"></div>
+                <span class="avatar-glyph">🛡️</span>
+              </div>
+              <div class="combatant-bars">
+                <div class="mini-bar-label">
+                  <span>Integridad</span>
+                  <span id="rpg-player-hp-text">100 / 100</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill health-fill" id="rpg-player-hp-bar" style="width: 100%"></div>
+                </div>
+              </div>
+              <div class="rpg-floating-layer" id="rpg-player-fx"></div>
+            </div>
+
+            <!-- VS Center Info -->
+            <div class="rpg-center-info">
+              <div class="rpg-stage-badge" id="rpg-stage-badge">COMBATE 1</div>
+              <div class="rpg-fury-hint hidden" id="rpg-fury-banner">
+                🔥 ¡SOBRECARGA LISTA! Pulsa <strong>ENTER</strong>
+              </div>
+              <div class="rpg-combat-log" id="rpg-combat-log">
+                Escribe las palabras sin errores para lanzar ataques críticos.
+              </div>
+            </div>
+
+            <!-- Enemy Card -->
+            <div class="combatant-card enemy-card">
+              <div class="combatant-header">
+                <span class="combatant-tag enemy-tag" id="rpg-enemy-name">CENTINELA DELTA</span>
+                <span class="combatant-lvl" id="rpg-enemy-tier">AMENAZA I</span>
+              </div>
+              <div class="combatant-avatar enemy-avatar" id="rpg-enemy-sprite">
+                <canvas id="rpg-boss-canvas" width="130" height="110"></canvas>
+              </div>
+              <div class="combatant-bars">
+                <div class="mini-bar-label">
+                  <span>Blindaje Enemigo</span>
+                  <span id="rpg-enemy-hp-text">120 / 120</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill enemy-hp-fill" id="rpg-enemy-hp-bar" style="width: 100%"></div>
+                </div>
+                <div class="mini-bar-label mt-xs">
+                  <span>Carga de Ataque Enemigo</span>
+                  <span id="rpg-enemy-atk-text">0%</span>
+                </div>
+                <div class="progress-track thin-track">
+                  <div class="progress-fill enemy-atk-fill" id="rpg-enemy-atk-bar" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="rpg-floating-layer" id="rpg-enemy-fx"></div>
+            </div>
+          </div>
+
+          <!-- Interactive Word Ribbon -->
+          <div class="typing-ribbon-box" id="rpg-ribbon-box">
+            <div class="ribbon-upcoming" id="rpg-prompt-display"></div>
+            <div class="ribbon-hint">
+              <span>Consejo: Mantén ritmo constante para aturdir al jefe.</span>
+              <span id="rpg-word-progress">0 / 0 palabras</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODE 3: ENTRENAMIENTO / PRÁCTICA LIBRE -->
+      <section class="game-view" id="view-practice" aria-label="Modo de Entrenamiento Enfocado">
+        <div class="practice-panel">
+          <div class="practice-drills" id="practice-drill-buttons">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="practice-stage-card">
+            <div class="practice-meta">
+              <div>
+                <h2 id="practice-drill-title">Fila Guía (Posición Base)</h2>
+                <p id="practice-drill-desc">Coloca tus dedos sobre A S D F y J K L Ñ.</p>
+              </div>
+              <div class="practice-progress-pill">
+                Progreso: <strong id="practice-progress-pct">0%</strong>
+              </div>
+            </div>
+
+            <div class="practice-stream" id="practice-prompt-display"></div>
+
+            <div class="practice-footer">
+              <span class="weak-keys-summary" id="practice-weak-keys-info">
+                Teclas por reforzar: Ninguna registrada aún
+              </span>
+              <button class="btn-secondary" id="btn-practice-restart">↻ Reiniciar lección</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- INTERACTIVE VIRTUAL KEYBOARD & FINGER GUIDE -->
+    <footer class="keyboard-dock" id="keyboard-dock">
+      <div class="keyboard-header">
+        <div class="finger-guide-pill" id="finger-guide-pill">
+          <span class="finger-dot" id="finger-dot"></span>
+          <span>Siguiente tecla: <strong id="next-key-name">—</strong></span>
+          <span class="finger-sep">|</span>
+          <span>Dedo: <strong id="next-finger-name">Posición base</strong></span>
+        </div>
+        <div class="finger-legend">
+          <span class="f-tag f-pinky">Meñique</span>
+          <span class="f-tag f-ring">Anular</span>
+          <span class="f-tag f-middle">Medio</span>
+          <span class="f-tag f-index-l">Índice Izq</span>
+          <span class="f-tag f-index-r">Índice Der</span>
+          <span class="f-tag f-thumb">Pulgar</span>
+        </div>
+      </div>
+      <div class="virtual-keyboard" id="virtual-keyboard" aria-hidden="true"></div>
+    </footer>
+  </div>
+
+  <!-- START / BRIEFING OVERLAY -->
+  <div class="overlay-backdrop" id="start-overlay">
+    <div class="modal-card start-card">
+      <div class="modal-badge" id="start-mode-badge">MODO ARCADE INTERACTIVO</div>
+      <h2 id="start-title">Invasión Orbital</h2>
+      <p class="modal-desc" id="start-desc">
+        Naves hostiles descienden hacia tu núcleo energético. Teclea sus palabras para disparar rayos de plasma, acumular combo y desatar la Onda Nova.
+      </p>
+
+      <div class="quick-config-grid">
+        <div class="config-group">
+          <label for="select-difficulty">Dificultad</label>
+          <select id="select-difficulty">
+            <option value="cadet">Cadete (Suave)</option>
+            <option value="pilot" selected>Piloto (Estándar)</option>
+            <option value="ace">As Estelar (Rápido)</option>
+            <option value="nightmare">Pesadilla (Extremo)</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label for="select-pack">Diccionario</label>
+          <select id="select-pack">
+            <option value="es_general" selected>Español General</option>
+            <option value="es_tech">Español Tech / Dev</option>
+            <option value="en_general">Inglés Arcade</option>
+            <option value="code_snippets">Código JS / Python</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label for="select-accents">Tildes y Ñ</label>
+          <select id="select-accents">
+            <option value="flexible" selected>Flexibles (con/sin tilde)</option>
+            <option value="strict">Estrictas (exactas)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mechanics-legend" id="start-mechanics-legend">
+        <div class="legend-item"><span>🎯</span> Escribe la 1.ª letra para fijar blanco</div>
+        <div class="legend-item"><span>⚡</span> <strong>ENTER</strong> con 100% energía = Onda Nova</div>
+        <div class="legend-item"><span>🛡️</span> Naves doradas dan Cámara Lenta + Escudo</div>
+        <div class="legend-item"><span>👾</span> Jefe cada 4 oleadas</div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-primary pulse-glow" id="btn-start-game">
+          ▶ Iniciar Misión <small>(o pulsa ENTER)</small>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div class="overlay-backdrop hidden" id="pause-overlay">
+    <div class="modal-card compact-card">
+      <div class="modal-badge">SISTEMA EN PAUSA</div>
+      <h2>Misión Pausada</h2>
+      <p class="modal-desc">Toma un respiro y vuelve cuando estés listo.</p>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-resume-game">▶ Continuar</button>
+        <button class="btn-secondary" id="btn-restart-from-pause">↻ Reiniciar</button>
+        <button class="btn-ghost" id="btn-quit-to-menu">🏠 Menú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS / GAME OVER OVERLAY -->
+  <div class="overlay-backdrop hidden" id="results-overlay">
+    <div class="modal-card results-card">
+      <div class="modal-badge" id="results-badge">REPORTE DE MISIÓN</div>
+      <div class="results-header">
+        <div>
+          <h2 id="results-title">Misión Completada</h2>
+          <p class="modal-desc" id="results-subtitle">Excelente control del teclado.</p>
+        </div>
+        <div class="grade-circle" id="results-grade">A</div>
+      </div>
+
+      <div class="results-grid">
+        <div class="result-stat">
+          <span>Puntuación</span>
+          <strong class="accent-cyan" id="res-score">0</strong>
+        </div>
+        <div class="result-stat">
+          <span>Velocidad</span>
+          <strong class="accent-emerald" id="res-wpm">0 PPM</strong>
+        </div>
+        <div class="result-stat">
+          <span>Precisión</span>
+          <strong class="accent-amber" id="res-acc">100%</strong>
+        </div>
+        <div class="result-stat">
+          <span>Combo Máx.</span>
+          <strong class="accent-magenta" id="res-combo">0</strong>
+        </div>
+      </div>
+
+      <div class="weak-keys-box" id="results-weak-keys-box">
+        <div class="weak-keys-header">
+          <span>🔍 Análisis de Teclas Problemáticas</span>
+          <span id="res-new-record" class="new-record-badge hidden">★ ¡NUEVO RÉCORD!</span>
+        </div>
+        <div class="weak-keys-chips" id="results-weak-keys-list">
+          <span class="chip-ok">¡Sin errores relevantes en esta partida!</span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-play-again">▶ Jugar de Nuevo</button>
+        <button class="btn-secondary" id="btn-train-weak">🎯 Practicar Teclas Débiles</button>
+        <button class="btn-ghost" id="btn-results-menu">⚙️ Cambiar Opciones</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="overlay-backdrop hidden" id="settings-overlay">
+    <div class="modal-card compact-card">
+      <div class="modal-badge">AJUSTES DEL SISTEMA</div>
+      <h2>Preferencias</h2>
+      <div class="settings-list">
+        <div class="setting-row">
+          <label for="set-sound-volume">Volumen de Efectos</label>
+          <input type="range" id="set-sound-volume" min="0" max="100" value="65" />
+        </div>
+        <div class="setting-row">
+          <label for="set-show-fingers">Mostrar guía de dedos en teclado</label>
+          <input type="checkbox" id="set-show-fingers" checked />
+        </div>
+        <div class="setting-row">
+          <label for="set-screen-shake">Vibración de impacto (Arcade)</label>
+          <input type="checkbox" id="set-screen-shake" checked />
+        </div>
+        <div class="setting-row">
+          <button class="btn-danger-outline" id="btn-reset-stats">🗑️ Borrar historial y récords locales</button>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-close-settings">Guardar y Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic defer scripts so it works seamlessly over both file:// and http:// -->
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/words.js"></script>
+  <script defer src="js/keyboard.js"></script>
+  <script defer src="js/arcadeMode.js"></script>
+  <script defer src="js/rpgMode.js"></script>
+  <script defer src="js/practiceMode.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
